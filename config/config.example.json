@@ -1,0 +1,20 @@
+{
+  "pages": [
+    {
+      "page_id": "Example Site ID",
+      "enabled": true,
+      "target_url": "https://example.com/",
+      "entry_url": null,
+      "selector_string": "p",
+      "positive_value_trigger_string": null,
+      "negative_value_trigger_string": "without needing permission",
+      "cookies": [
+        {
+          "name": "exampleCookie",
+          "value": "foo"
+        }
+      ],
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36"
+    }
+  ]
+}
