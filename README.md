@@ -13,6 +13,8 @@ Automatically monitor webpage elements for changes and get SNS notifications whe
 - Provision in minutes with provided Terraform configuration
 - Target any number of webpages, target any element on each page with CSS selector
 - Define alert conditions based on a keyword appearing (or not appearing) in the element
+- Read a field from JSON endpoints instead of a CSS selector
+- Optional browserless mode: plain HTTP fetch for data endpoints and static sites, no Chromium needed
 - Configure cookies, an entry page to visit before the target, and User-Agent per target
 - Eventbridge scheduling, SNS notification, and Cloudwatch monitoring
 
@@ -120,7 +122,7 @@ The provided `config.example.json` demonstrates a configuration that watches `ex
 | ----------------- | ------ | --------------------------------------------------------------------------------------- |
 | `page_id`         | string | Unique identifier for this monitoring target. Used in notifications and state tracking. |
 | `target_url`      | string | The URL of the page to monitor.                                                         |
-| `selector_string` | string | CSS selector for the element to monitor on the page.                                    |
+| `selector_string` | string | CSS selector for the element to monitor on the page. Ignored (may be `""`) when `json_field` is set. |
 
 #### Conditional Fields
 
@@ -136,10 +138,42 @@ You must define **at least one** of the following trigger conditions:
 | Field        | Type           | Default | Description                                                                                                                                                        |
 | ------------ | -------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `enabled`    | boolean        | `true`  | Enable/disable this monitoring target without removing it from config.                                                                                             |
-| `entry_url`  | string or null | `null`  | If set, the browser will navigate to this URL before the target page (useful for acquiring cookies from a homepage that is more permissive than your target page). |
+| `browserless_mode` | boolean  | `false` | Fetch `target_url` with a plain HTTP request instead of rendering it in Chromium. See [Browserless mode](#browserless-mode). |
+| `entry_url`  | string or null | `null`  | If set, the browser will navigate to this URL before the target page (useful for acquiring cookies from a homepage that is more permissive than your target page). Ignored in browserless mode. |
 | `cookies`    | array          | `[]`    | Array of cookies to set before visiting the target page. Each element must be an object with `name` and `value` fields.                                            |
 | `json_field` | string or null | `null`  | If set, `target_url` is treated as a JSON endpoint and this dotted path (e.g. `available`, `variants.0.available`) is read instead of `selector_string`. Useful for Shopify stores via `/products/<handle>.js`. |
 | `user_agent` | string or null | `null`  | Custom User-Agent header for the request. If not set, uses a default Chrome user-agent.                                                                            |
+
+### Browserless mode
+
+By default each page is rendered in a headless Chromium, so content that only appears after JavaScript runs can be monitored. That's the right choice for modern client-rendered sites, but it's slow and heavy: each Lambda run downloads and launches a browser.
+
+Setting `"browserless_mode": true` on a page skips the browser and fetches `target_url` with a plain HTTP GET instead. Prefer it whenever the data doesn't need rendering:
+
+- **Data endpoints** — JSON APIs and the like, paired with `json_field`. For example, any Shopify store exposes `/products/<handle>.js`, whose `available` field reports stock.
+- **Static or server-rendered sites** — pages without client-side hydration, where the element you want is already in the HTML the server sends. `selector_string` works as usual.
+
+Runs are much faster and lighter, and if every enabled page is browserless, Chromium is never downloaded at all.
+
+In browserless mode no JavaScript runs, `cookies` and `user_agent` are sent as request headers, and `entry_url` is ignored. Requests time out after 30 seconds. If a selector doesn't match, run locally and inspect the saved `debug/<page_id>.html` to see what the server actually returned.
+
+Example — alert when a Shopify product comes back in stock:
+
+```json
+{
+  "page_id": "Some Product",
+  "enabled": true,
+  "browserless_mode": true,
+  "target_url": "https://example-store.com/products/some-product.js",
+  "entry_url": null,
+  "selector_string": "",
+  "json_field": "available",
+  "positive_value_trigger_string": "true",
+  "negative_value_trigger_string": null,
+  "cookies": [],
+  "user_agent": null
+}
+```
 
 ### State Tracking
 
