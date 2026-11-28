@@ -40,6 +40,12 @@ variable "lambda_schedule_expression" {
   default     = "rate(30 minutes)"
 }
 
+variable "chromium_version" {
+  description = "@sparticuz/chromium layer version. Must match scripts/fetch-chromium.sh and lambda/package.json, and be compatible with puppeteer-core."
+  type        = string
+  default     = "119.0.2"
+}
+
 variable "log_retention_days" {
   description = "Number of days to retain CloudWatch logs"
   type        = number

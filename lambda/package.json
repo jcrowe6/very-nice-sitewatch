@@ -6,7 +6,7 @@
   },
   "module": "true",
   "devDependencies": {
-    "@sparticuz/chromium-min": "^119.0.2",
+    "@sparticuz/chromium": "119.0.2",
     "puppeteer": "^21.5.0",
     "typescript": "^5.2.2"
   },

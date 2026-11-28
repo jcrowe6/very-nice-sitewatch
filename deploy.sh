@@ -73,7 +73,9 @@ deploy_lambda() {
     echo "Creating deployment package..."
     cd "$BUILD_DIR/dist"
     cp ../package*.json .
-    npm install
+    # Runtime deps only: @sparticuz/chromium comes from the Lambda layer, and
+    # puppeteer (full) is only for local runs.
+    npm install --omit=dev
     zip -r9 lambda_function.zip ./*
 
     echo "Moving deployment package..."

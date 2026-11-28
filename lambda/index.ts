@@ -1,5 +1,4 @@
 import puppeteer, { Browser, Page } from "puppeteer-core";
-import chromium from "@sparticuz/chromium-min";
 import parse from "node-html-parser";
 import { S3Client, GetObjectCommand } from "@aws-sdk/client-s3";
 
@@ -345,17 +344,21 @@ async function launchBrowser(isLocal: boolean): Promise<Browser> {
     defaultViewport: { width: 1920, height: 1080 },
   };
 
-  const browser: Browser = isLocal
-    ? // if we are running locally, use the puppeteer that is installed in the node_modules folder
-      await require("puppeteer").launch(launchOptions)
-    : // if we are running in AWS, download and use a compatible version of chromium at runtime
-      await puppeteer.launch({
-        ...launchOptions,
-        executablePath: await chromium.executablePath(
-          "https://github.com/Sparticuz/chromium/releases/download/v119.0.2/chromium-v119.0.2-pack.tar"
-        ),
-        headless: chromium.headless,
-      });
+  if (isLocal) {
+    // locally, use the full puppeteer (with its own Chrome) from node_modules
+    const browser: Browser = await require("puppeteer").launch(launchOptions);
+    console.log("Browser is up");
+    return browser;
+  }
+
+  // In AWS, use the chromium binary shipped in the Lambda layer (no network download).
+  // Imported lazily so browserless-only runs never depend on the layer.
+  const chromium = (await import("@sparticuz/chromium")).default;
+  const browser = await puppeteer.launch({
+    ...launchOptions,
+    executablePath: await chromium.executablePath(),
+    headless: chromium.headless,
+  });
   console.log("Browser is up");
   return browser;
 }

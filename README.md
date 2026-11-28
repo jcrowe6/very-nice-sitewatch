@@ -51,9 +51,19 @@ Feel free to open a PR if you have any contributions :)
    cp terraform.tfvars.example terraform.tfvars
    ```
 
-   Edit terraform.tfvars and add your email for SNS notifications
+   Edit terraform.tfvars and add your email(s) for SNS notifications
 
-3. **Provision AWS resources:**
+3. **Fetch the Chromium Lambda layer:**
+
+   ```bash
+   cd ..
+   ./scripts/fetch-chromium.sh
+   cd terraform
+   ```
+
+   This downloads the pinned [`@sparticuz/chromium`](https://github.com/Sparticuz/chromium) layer zip once and verifies its checksum. Terraform uploads it to your S3 bucket and publishes it as a Lambda layer, so the function never downloads Chromium at runtime. See [Chromium layer](#chromium-layer).
+
+4. **Provision AWS resources:**
 
    ```bash
    terraform init
@@ -61,7 +71,7 @@ Feel free to open a PR if you have any contributions :)
    terraform apply
    ```
 
-4. **Configure monitoring targets and initial state:**
+5. **Configure monitoring targets and initial state:**
 
    ```bash
    cd ..
@@ -73,7 +83,7 @@ Feel free to open a PR if you have any contributions :)
 
    Initialize state.json with the key/value `{page_id}: "normal"` for each page you have in config.json.
 
-5. **Deploy the code to Lambda and configuration files to S3:**
+6. **Deploy the code to Lambda and configuration files to S3:**
 
    ```bash
    ./deploy.sh
@@ -207,6 +217,26 @@ Usage:
 ./deploy.sh state
 ```
 
+## Chromium layer
+
+Browser-mode pages run Chromium from a Lambda layer built from the [`@sparticuz/chromium`](https://github.com/Sparticuz/chromium) release zip. `scripts/fetch-chromium.sh` downloads it into `terraform/chromium/` (gitignored) and checks it against a pinned SHA-256. `terraform apply` uploads it to the config bucket and attaches the layer to the function. Pages in [browserless mode](#browserless-mode) don't use it at all.
+
+To fetch from a mirror instead of GitHub (for example a release in your own fork), set `CHROMIUM_BASE_URL`:
+
+```bash
+CHROMIUM_BASE_URL=https://github.com/<you>/<fork>/releases/download ./scripts/fetch-chromium.sh
+```
+
+### Upgrading Chromium
+
+Pick a Chromium release compatible with your `puppeteer-core` version (see the [Sparticuz versioning table](https://github.com/Sparticuz/chromium#versioning)), then keep these in sync:
+
+1. `CHROMIUM_VERSION` and `CHROMIUM_SHA256` in `scripts/fetch-chromium.sh`
+2. `chromium_version` in `terraform/variables.tf`
+3. `@sparticuz/chromium` in `lambda/package.json` (used for local types only; the layer provides it at runtime)
+
+Then run `./scripts/fetch-chromium.sh`, `terraform apply`, and `./deploy.sh lambda`. If the script and Terraform versions disagree, `terraform plan` fails because the expected zip filename isn't found.
+
 ## Credit
 
 [This substack post](https://konarskis.substack.com/p/puppeteer-aws-lambda) by Robert Konarskis was essential for getting puppeteer to work in Lambda without too much of a headache.
@@ -214,6 +244,5 @@ Usage:
 ## Todo
 
 - More advanced target configuration
-- Deploying a copy of `sparticuz/chromium` archive to S3 to pull each time instead of from github
 - Update to Node 20
 - Remote terraform state in S3
