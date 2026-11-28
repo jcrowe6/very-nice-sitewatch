@@ -16,9 +16,9 @@ variable "environment" {
   default     = "prod"
 }
 
-variable "notification_email" {
-  description = "Email address for SNS notifications"
-  type        = string
+variable "notification_emails" {
+  description = "Email addresses subscribed to SNS notifications (each must confirm via the email AWS sends)"
+  type        = list(string)
   nullable    = false
 }
 

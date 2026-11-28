@@ -1,6 +1,6 @@
 # Copy this file to terraform.tfvars and fill in your values
 
-notification_email = "your-email@example.com"
+notification_emails = ["your-email@example.com"]
 
 # Optional: Override other defaults if needed
 # aws_region              = "us-east-1"
