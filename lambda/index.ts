@@ -1,4 +1,4 @@
-import puppeteer, { Browser } from "puppeteer-core";
+import puppeteer, { Browser, Page } from "puppeteer-core";
 import chromium from "@sparticuz/chromium-min";
 import parse from "node-html-parser";
 import { S3Client, GetObjectCommand } from "@aws-sdk/client-s3";
@@ -17,6 +17,9 @@ type Config = {
     target_url: string;
     entry_url: string | null;
     selector_string: string;
+    // If set, target_url is treated as JSON and this dotted path (e.g. "available",
+    // "variants.0.available") is read instead of using selector_string.
+    json_field?: string | null;
     positive_value_trigger_string: string | null;
     negative_value_trigger_string: string | null;
     cookies: Array<Cookie>;
@@ -118,6 +121,37 @@ async function sendSnsMessage(
 
   const response = await snsClient.send(publishCommand);
   console.log("SNS publish response:", response);
+}
+
+// Debug helper for "selector not found": shows what the browser actually got
+// (bot-check page, redirect, JS-rendered content missing, etc).
+// Locally: writes full HTML + screenshot to ../debug/. In Lambda: logs a text excerpt.
+async function dumpPageForDebug(
+  page: Page,
+  pageId: string,
+  html: string,
+  isLocal: boolean
+): Promise<void> {
+  try {
+    const bodyText = (await page.evaluate(() => document.body?.innerText ?? ""))
+      .replace(/\s+/g, " ")
+      .trim();
+    console.log(`Page HTML length: ${html.length} chars`);
+    console.log(`Visible text excerpt: ${bodyText.slice(0, 1500)}`);
+
+    if (isLocal) {
+      const fs = require("fs");
+      const path = require("path");
+      const debugDir = path.join(__dirname, "../debug");
+      fs.mkdirSync(debugDir, { recursive: true });
+      const base = path.join(debugDir, pageId.replace(/[^a-z0-9]+/gi, "_"));
+      fs.writeFileSync(`${base}.html`, html);
+      await page.screenshot({ path: `${base}.png`, fullPage: true });
+      console.log(`Saved debug HTML + screenshot to ${base}.{html,png}`);
+    }
+  } catch (err) {
+    console.error("Failed to dump page for debug:", err);
+  }
 }
 
 export const handler = async (): Promise<any> => {
@@ -249,7 +283,7 @@ export const handler = async (): Promise<any> => {
     if (pageConfig.entry_url) {
       console.log("Navigating to entry url...");
       await page.goto(pageConfig.entry_url);
-      new Promise((r) => setTimeout(r, 5000));
+      await new Promise((r) => setTimeout(r, 5000));
     }
 
     if (pageConfig.cookies.length > 0) {
@@ -299,11 +333,41 @@ export const handler = async (): Promise<any> => {
       continue;
     }
 
-    const content = await page.content();
-    const root = parse(content);
-    const selected_node = root.querySelector(pageConfig.selector_string);
-    if (!selected_node) {
-      const errorMessage = `Node matching selector string "${pageConfig.selector_string}" not found on page ${pageConfig.page_id}`;
+    console.log(
+      `Loaded: status=${response.status()} url=${page.url()} title="${await page.title()}"`
+    );
+
+    let selected_text: string | null = null;
+    let errorMessage = "";
+
+    if (pageConfig.json_field) {
+      // JSON mode: target_url returns JSON (e.g. Shopify /products/<handle>.js);
+      // read the raw response body and pull out a dotted field path.
+      const body = await response.text();
+      try {
+        const value = pageConfig.json_field
+          .split(".")
+          .reduce((obj: any, key) => (obj == null ? undefined : obj[key]), JSON.parse(body));
+        if (value === undefined) {
+          errorMessage = `JSON field "${pageConfig.json_field}" not found on page ${pageConfig.page_id}`;
+        } else {
+          selected_text = typeof value === "string" ? value.trim() : JSON.stringify(value);
+        }
+      } catch {
+        errorMessage = `Response from ${pageConfig.page_id} is not valid JSON (starts with: ${body.slice(0, 200)})`;
+      }
+    } else {
+      const content = await page.content();
+      const selected_node = parse(content).querySelector(pageConfig.selector_string);
+      if (selected_node) {
+        selected_text = selected_node.text.trim();
+      } else {
+        await dumpPageForDebug(page, pageConfig.page_id, content, isLocal);
+        errorMessage = `Node matching selector string "${pageConfig.selector_string}" not found on page ${pageConfig.page_id}`;
+      }
+    }
+
+    if (selected_text === null) {
       console.error(errorMessage);
       await handleStateTransition(
         pageConfig,
@@ -315,8 +379,7 @@ export const handler = async (): Promise<any> => {
       );
       continue;
     }
-    const selected_text = selected_node.text.trim();
-    console.log("Selected node text:", selected_text);
+    console.log("Selected text:", selected_text);
 
     const isTriggered =
       (pageConfig.positive_value_trigger_string &&

@@ -138,6 +138,7 @@ You must define **at least one** of the following trigger conditions:
 | `enabled`    | boolean        | `true`  | Enable/disable this monitoring target without removing it from config.                                                                                             |
 | `entry_url`  | string or null | `null`  | If set, the browser will navigate to this URL before the target page (useful for acquiring cookies from a homepage that is more permissive than your target page). |
 | `cookies`    | array          | `[]`    | Array of cookies to set before visiting the target page. Each element must be an object with `name` and `value` fields.                                            |
+| `json_field` | string or null | `null`  | If set, `target_url` is treated as a JSON endpoint and this dotted path (e.g. `available`, `variants.0.available`) is read instead of `selector_string`. Useful for Shopify stores via `/products/<handle>.js`. |
 | `user_agent` | string or null | `null`  | Custom User-Agent header for the request. If not set, uses a default Chrome user-agent.                                                                            |
 
 ### State Tracking
