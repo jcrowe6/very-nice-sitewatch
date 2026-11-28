@@ -1,17 +1,16 @@
 {
   "compilerOptions": {
-    "target": "ES2018",
-    "module": "commonjs",
+    "target": "ES2022",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "outDir": "dist",
-    "moduleResolution": "node",
-    "resolveJsonModule": true,
     "types": ["node"],
     "sourceMap": true
   },
-  "include": ["*.ts"],
+  "include": ["index.ts"],
   "exclude": ["node_modules", "dist"]
 }

@@ -1,8 +1,13 @@
 import puppeteer, { Browser, Page } from "puppeteer-core";
-import parse from "node-html-parser";
+import fs from "node:fs";
+import path from "node:path";
+import { parse } from "node-html-parser";
 import { S3Client, GetObjectCommand } from "@aws-sdk/client-s3";
 
 import { SNSClient, PublishCommand } from "@aws-sdk/client-sns";
+
+// Repo root, used only for local runs (config/, debug/)
+const PROJECT_ROOT = path.resolve(import.meta.dirname, "..");
 
 type Cookie = {
   name: string;
@@ -147,9 +152,7 @@ async function dumpPageForDebug(
     );
 
     if (isLocal) {
-      const fs = require("fs");
-      const path = require("path");
-      const debugDir = path.join(__dirname, "../debug");
+      const debugDir = path.join(PROJECT_ROOT, "debug");
       fs.mkdirSync(debugDir, { recursive: true });
       const base = path.join(debugDir, pageId.replace(/[^a-z0-9]+/gi, "_"));
       fs.writeFileSync(`${base}.html`, html);
@@ -331,33 +334,25 @@ async function extractText(
 }
 
 async function launchBrowser(isLocal: boolean): Promise<Browser> {
-  const launchOptions = {
-    args: [
-      "--no-sandbox",
-      "--disable-setuid-sandbox",
-      "--disable-dev-shm-usage",
-      "--disable-accelerated-2d-canvas",
-      "--disable-gpu",
-      "--single-process",
-      "--window-size=1920x1080",
-    ],
-    defaultViewport: { width: 1920, height: 1080 },
-  };
+  const defaultViewport = { width: 1920, height: 1080 };
 
   if (isLocal) {
     // locally, use the full puppeteer (with its own Chrome) from node_modules
-    const browser: Browser = await require("puppeteer").launch(launchOptions);
+    const { default: localPuppeteer } = await import("puppeteer");
+    const browser: Browser = await localPuppeteer.launch({ defaultViewport });
     console.log("Browser is up");
     return browser;
   }
 
   // In AWS, use the chromium binary shipped in the Lambda layer (no network download).
   // Imported lazily so browserless-only runs never depend on the layer.
-  const chromium = (await import("@sparticuz/chromium")).default;
+  const { default: chromium } = await import("@sparticuz/chromium");
+  chromium.setGraphicsMode = false; // no WebGL needed for scraping
   const browser = await puppeteer.launch({
-    ...launchOptions,
+    args: await puppeteer.defaultArgs({ args: chromium.args, headless: "shell" }),
+    defaultViewport,
     executablePath: await chromium.executablePath(),
-    headless: chromium.headless,
+    headless: "shell",
   });
   console.log("Browser is up");
   return browser;
@@ -373,7 +368,9 @@ export const handler = async (): Promise<any> => {
 
   // load config from ../config/config.json if running locally
   const config: Config = isLocal
-    ? require("../config/config.json")
+    ? JSON.parse(
+        fs.readFileSync(path.join(PROJECT_ROOT, "config/config.json"), "utf8")
+      )
     : await (async () => {
         console.log("Loading config from S3");
         const command = new GetObjectCommand({
@@ -387,9 +384,7 @@ export const handler = async (): Promise<any> => {
   // Load or create state file
   const state = isLocal
     ? (() => {
-        const fs = require("fs");
-        const path = require("path");
-        const localStatePath = path.join(__dirname, "../config/state.json");
+        const localStatePath = path.join(PROJECT_ROOT, "config/state.json");
         try {
           const loadedState = JSON.parse(
             fs.readFileSync(localStatePath, "utf8")
@@ -533,9 +528,7 @@ export const handler = async (): Promise<any> => {
     await s3Client.send(putCommand);
     console.log("State file saved to S3");
   } else {
-    const fs = require("fs");
-    const path = require("path");
-    const localStatePath = path.join(__dirname, "../config/state.json");
+    const localStatePath = path.join(PROJECT_ROOT, "config/state.json");
     fs.writeFileSync(localStatePath, JSON.stringify(state, null, 2));
     console.log("State file saved locally to:", localStatePath);
   }

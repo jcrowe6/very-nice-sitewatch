@@ -5,7 +5,7 @@
 # its checksum) into terraform/chromium/, then uploaded here.
 
 locals {
-  chromium_layer_filename = "chromium-v${var.chromium_version}-layer.zip"
+  chromium_layer_filename = "chromium-v${var.chromium_version}-layer.x64.zip"
   chromium_layer_path     = "${path.module}/chromium/${local.chromium_layer_filename}"
 }
 
@@ -17,10 +17,11 @@ resource "aws_s3_object" "chromium_layer" {
 }
 
 resource "aws_lambda_layer_version" "chromium" {
-  layer_name          = "${local.resource_prefix}-chromium"
-  description         = "@sparticuz/chromium v${var.chromium_version}"
-  s3_bucket           = aws_s3_object.chromium_layer.bucket
-  s3_key              = aws_s3_object.chromium_layer.key
-  source_code_hash    = filebase64sha256(local.chromium_layer_path)
-  compatible_runtimes = [local.lambda_runtime]
+  layer_name               = "${local.resource_prefix}-chromium"
+  description              = "@sparticuz/chromium v${var.chromium_version}"
+  s3_bucket                = aws_s3_object.chromium_layer.bucket
+  s3_key                   = aws_s3_object.chromium_layer.key
+  source_code_hash         = filebase64sha256(local.chromium_layer_path)
+  compatible_runtimes      = [local.lambda_runtime]
+  compatible_architectures = ["x86_64"]
 }

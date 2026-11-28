@@ -5,21 +5,22 @@
 # To upgrade Chromium, keep these in sync:
 #   - CHROMIUM_VERSION / CHROMIUM_SHA256 below
 #   - chromium_version in terraform/variables.tf
-#   - @sparticuz/chromium in lambda/package.json
-#   - puppeteer-core / puppeteer versions compatible with that Chromium
-#     (see https://github.com/Sparticuz/chromium#versioning)
+#   - @sparticuz/chromium, puppeteer-core and puppeteer in lambda/package.json
+#     (puppeteer-core must target the same Chrome major: https://pptr.dev/supported-browsers)
 
 set -euo pipefail
 
-CHROMIUM_VERSION="119.0.2"
-CHROMIUM_SHA256="020d1e748c0b7d59303d1ece66fc84edd476a2a8acd72315e108ea46634d4fba"
+CHROMIUM_VERSION="158.0.0"
+# x64 matches the Lambda's default x86_64 architecture
+CHROMIUM_ARCH="x64"
+CHROMIUM_SHA256="c20d4316c6faf84e3e75e0e10af1a03a3f715b277a51e9ac45f6257eed6458f2"
 
 # Override to fetch from a mirror (e.g. a release in your own fork)
 CHROMIUM_BASE_URL="${CHROMIUM_BASE_URL:-https://github.com/Sparticuz/chromium/releases/download}"
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"
 DEST_DIR="$SCRIPT_DIR/../terraform/chromium"
-FILENAME="chromium-v${CHROMIUM_VERSION}-layer.zip"
+FILENAME="chromium-v${CHROMIUM_VERSION}-layer.${CHROMIUM_ARCH}.zip"
 DEST="$DEST_DIR/$FILENAME"
 
 verify() {

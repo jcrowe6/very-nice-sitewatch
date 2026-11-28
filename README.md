@@ -33,6 +33,7 @@ Feel free to open a PR if you have any contributions :)
 - AWS Account with appropriate permissions
 - AWS CLI
 - Terraform
+- Node.js 22.12+ (the Lambda runs on `nodejs24.x`)
 
 ### Setup
 
@@ -229,11 +230,13 @@ CHROMIUM_BASE_URL=https://github.com/<you>/<fork>/releases/download ./scripts/fe
 
 ### Upgrading Chromium
 
-Pick a Chromium release compatible with your `puppeteer-core` version (see the [Sparticuz versioning table](https://github.com/Sparticuz/chromium#versioning)), then keep these in sync:
+Pick a `puppeteer-core` release and the `@sparticuz/chromium` release for the same Chrome major version (see [Puppeteer's supported browsers](https://pptr.dev/supported-browsers)). Currently: puppeteer-core 25.19.0 ↔ Chrome 158 ↔ @sparticuz/chromium 158.0.0. Then keep these in sync:
 
-1. `CHROMIUM_VERSION` and `CHROMIUM_SHA256` in `scripts/fetch-chromium.sh`
+1. `CHROMIUM_VERSION` and `CHROMIUM_SHA256` in `scripts/fetch-chromium.sh` (newer Sparticuz releases list each asset's `sha256` on the GitHub release page)
 2. `chromium_version` in `terraform/variables.tf`
-3. `@sparticuz/chromium` in `lambda/package.json` (used for local types only; the layer provides it at runtime)
+3. `@sparticuz/chromium`, `puppeteer-core`, and `puppeteer` in `lambda/package.json` (`@sparticuz/chromium` is for local types only; the layer provides it at runtime)
+
+Also check the Sparticuz release notes for the Lambda Node runtimes it supports (`lambda_runtime` in `terraform/main.tf`).
 
 Then run `./scripts/fetch-chromium.sh`, `terraform apply`, and `./deploy.sh lambda`. If the script and Terraform versions disagree, `terraform plan` fails because the expected zip filename isn't found.
 
@@ -244,5 +247,4 @@ Then run `./scripts/fetch-chromium.sh`, `terraform apply`, and `./deploy.sh lamb
 ## Todo
 
 - More advanced target configuration
-- Update to Node 20
 - Remote terraform state in S3
