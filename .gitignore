@@ -39,3 +39,6 @@ logs/
 .cache/
 # Local debug dumps
 debug/
+
+# Chromium layer zip (fetched by scripts/fetch-chromium.sh)
+terraform/chromium/

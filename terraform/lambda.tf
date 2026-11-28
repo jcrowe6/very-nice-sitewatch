@@ -18,7 +18,8 @@ resource "aws_lambda_function" "scraper" {
   function_name = "${local.resource_prefix}-scraper"
   role          = aws_iam_role.lambda_role.arn
   handler       = "index.handler"
-  runtime       = "nodejs18.x"
+  runtime       = local.lambda_runtime
+  layers        = [aws_lambda_layer_version.chromium.arn]
   timeout       = var.lambda_timeout
   memory_size   = var.lambda_memory_size
 

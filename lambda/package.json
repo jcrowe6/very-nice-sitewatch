@@ -1,19 +1,25 @@
 {
   "name": "very-nice-sitewatch",
   "version": "1.0.0",
-  "scripts": {
-    "execute": "npx ts-node -e \"console.log(require('./index.ts').handler());\""
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
   },
-  "module": "true",
+  "scripts": {
+    "execute": "tsx run-local.ts",
+    "typecheck": "tsc --noEmit"
+  },
   "devDependencies": {
-    "@sparticuz/chromium-min": "^119.0.2",
-    "puppeteer": "^21.5.0",
-    "typescript": "^5.2.2"
+    "@sparticuz/chromium": "158.0.0",
+    "@types/node": "^22.20.7",
+    "puppeteer": "25.19.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.896.0",
     "@aws-sdk/client-sns": "^3.899.0",
     "node-html-parser": "^7.0.1",
-    "puppeteer-core": "^21.5.0"
+    "puppeteer-core": "25.19.0"
   }
 }
