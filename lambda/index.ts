@@ -403,6 +403,8 @@ export const handler = async (): Promise<any> => {
         bucketName!,
         process.env.STATE_KEY!
       );
+  // Snapshot so we only write state back when something actually changed
+  const initialStateJson = JSON.stringify(state);
 
   if (!config) {
     console.error("Config not found");
@@ -508,13 +510,16 @@ export const handler = async (): Promise<any> => {
       `The page with ID ${pageConfig.page_id} has met the trigger condition.\n\nTrigger reason: ${triggerReason}\n\nText is: ${selected_text}`
     );
   }
-  console.log("All pages processed, saving state and closing browser");
+  console.log("All pages processed");
   if (browser) {
     await browser.close();
+    console.log("Browser closed");
   }
 
-  // Save state file
-  if (!isLocal && s3Client) {
+  // Save state file (skipped when unchanged, which is most runs)
+  if (JSON.stringify(state) === initialStateJson) {
+    console.log("State unchanged, not saving");
+  } else if (!isLocal && s3Client) {
     const { PutObjectCommand } = await import("@aws-sdk/client-s3");
     const putCommand = new PutObjectCommand({
       Bucket: bucketName,
